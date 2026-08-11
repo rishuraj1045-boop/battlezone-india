@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BattleZone India</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .container {
+    background: rgba(20, 20, 30, 0.9);
+    border-radius: 16px;
+    padding: 30px 25px;
+    width: 100%;
+    max-width: 400px;
+    box-shadow: 0 0 30px rgba(255, 100, 0, 0.2);
+    border: 1px solid rgba(255, 150, 0, 0.3);
+  }
+  .logo {
+    text-align: center;
+    margin-bottom: 25px;
+  }
+  .logo h1 {
+    color: #ff7a00;
+    font-size: 28px;
+    letter-spacing: 1px;
+  }
+  .logo p {
+    color: #999;
+    font-size: 13px;
+    margin-top: 4px;
+  }
+  .tabs {
+    display: flex;
+    margin-bottom: 20px;
+    background: #1a1a25;
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .tab {
+    flex: 1;
+    text-align: center;
+    padding: 12px;
+    cursor: pointer;
+    color: #888;
+    font-weight: 600;
+    font-size: 14px;
+  }
+  .tab.active {
+    background: #ff7a00;
+    color: #fff;
+  }
+  .form { display: none; }
+  .form.active { display: block; }
+  input {
+    width: 100%;
+    padding: 13px 15px;
+    margin-bottom: 14px;
+    border-radius: 8px;
+    border: 1px solid #3a3a4a;
+    background: #1a1a25;
+    color: #fff;
+    font-size: 15px;
+  }
+  input:focus { outline: none; border-color: #ff7a00; }
+  button.submit-btn {
+    width: 100%;
+    padding: 14px;
+    border: none;
+    border-radius: 8px;
+    background: linear-gradient(90deg, #ff7a00, #ff3d00);
+    color: #fff;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    margin-top: 5px;
+  }
+  button.submit-btn:active { opacity: 0.8; }
+  .msg {
+    text-align: center;
+    margin-top: 14px;
+    font-size: 13px;
+    min-height: 18px;
+  }
+  .msg.error { color: #ff5252; }
+  .msg.success { color: #4caf50; }
+  .forgot {
+    text-align: right;
+    font-size: 12px;
+    color: #ff9a3c;
+    margin-bottom: 14px;
+    cursor: pointer;
+  }
+  .dashboard { display: none; text-align: center; color: #fff; }
+  .dashboard h2 { color: #ff7a00; margin-bottom: 10px; }
+  .dashboard p { color: #ccc; margin-bottom: 20px; font-size: 14px; }
+  .logout-btn {
+    padding: 10px 20px;
+    background: #333;
+    border: 1px solid #555;
+    color: #fff;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <div class="logo">
+    <h1>⚔️ BATTLEZONE INDIA</h1>
+    <p>Tournament. Compete. Win.</p>
+  </div>
+
+  <!-- LOGIN / REGISTER SECTION -->
+  <div id="authSection">
+    <div class="tabs">
+      <div class="tab active" id="loginTab" onclick="switchTab('login')">Login</div>
+      <div class="tab" id="registerTab" onclick="switchTab('register')">Register</div>
+    </div>
+
+    <!-- LOGIN FORM -->
+    <div class="form active" id="loginForm">
+      <input type="email" id="loginEmail" placeholder="Email">
+      <input type="password" id="loginPassword" placeholder="Password">
+      <div class="forgot" onclick="forgotPassword()">Forgot Password?</div>
+      <button class="submit-btn" onclick="loginUser()">Login</button>
+      <div class="msg" id="loginMsg"></div>
+    </div>
+
+    <!-- REGISTER FORM -->
+    <div class="form" id="registerForm">
+      <input type="text" id="regUsername" placeholder="Username">
+      <input type="email" id="regEmail" placeholder="Email">
+      <input type="tel" id="regMobile" placeholder="Mobile Number">
+      <input type="password" id="regPassword" placeholder="Password">
+      <input type="password" id="regConfirmPassword" placeholder="Confirm Password">
+      <input type="text" id="regReferral" placeholder="Referral Code (Optional)">
+      <button class="submit-btn" onclick="registerUser()">Create Account</button>
+      <div class="msg" id="registerMsg"></div>
+    </div>
+  </div>
+
+  <!-- DASHBOARD (after login) -->
+  <div class="dashboard" id="dashboardSection">
+    <h2>Welcome!</h2>
+    <p id="welcomeText"></p>
+    <button class="logout-btn" onclick="logoutUser()">Logout</button>
+  </div>
+
+</div>
+
+<!-- Firebase SDK -->
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import {
+    getAuth,
+    createUserWithEmailAndPassword,
+    signInWithEmailAndPassword,
+    signOut,
+    sendPasswordResetEmail,
+    onAuthStateChanged
+  } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+  import {
+    getFirestore,
+    doc,
+    setDoc,
+    serverTimestamp
+  } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+  // ===== YOUR FIREBASE CONFIG =====
+  const firebaseConfig = {
+    apiKey: "AIzaSyBhjU5pUFnUtbGMldvK3Ut9ZAm5UeKS0Sc",
+    authDomain: "battlezoneindia.firebaseapp.com",
+    projectId: "battlezoneindia",
+    storageBucket: "battlezoneindia.firebasestorage.app",
+    messagingSenderId: "124706428082",
+    appId: "1:124706428082:web:bbfe28cfd9d5b51954a5ab"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+
+  // Make functions available to onclick= in HTML
+  window.switchTab = function(tab) {
+    document.getElementById('loginTab').classList.toggle('active', tab === 'login');
+    document.getElementById('registerTab').classList.toggle('active', tab === 'register');
+    document.getElementById('loginForm').classList.toggle('active', tab === 'login');
+    document.getElementById('registerForm').classList.toggle('active', tab === 'register');
+  };
+
+  window.registerUser = async function() {
+    const username = document.getElementById('regUsername').value.trim();
+    const email = document.getElementById('regEmail').value.trim();
+    const mobile = document.getElementById('regMobile').value.trim();
+    const password = document.getElementById('regPassword').value;
+    const confirmPassword = document.getElementById('regConfirmPassword').value;
+    const referral = document.getElementById('regReferral').value.trim();
+    const msgEl = document.getElementById('registerMsg');
+
+    msgEl.textContent = '';
+    msgEl.className = 'msg';
+
+    if (!username || !email || !mobile || !password || !confirmPassword) {
+      msgEl.textContent = 'सभी जरूरी फ़ील्ड भरें';
+      msgEl.className = 'msg error';
+      return;
+    }
+    if (password !== confirmPassword) {
+      msgEl.textContent = 'Password मेल नहीं खा रहे';
+      msgEl.className = 'msg error';
+      return;
+    }
+    if (password.length < 6) {
+      msgEl.textContent = 'Password कम से कम 6 अक्षर का होना चाहिए';
+      msgEl.className = 'msg error';
+      return;
+    }
+
+    try {
+      const userCred = await createUserWithEmailAndPassword(auth, email, password);
+      const uid = userCred.user.uid;
+
+      // Save extra profile info in Firestore (never store password here)
+      await setDoc(doc(db, "users", uid), {
+        username: username,
+        email: email,
+        mobile: mobile,
+        referralCode: referral || null,
+        walletBalance: 0,
+        winningBalance: 0,
+        depositBalance: 0,
+        accountStatus: "active",
+        role: "user",
+        createdAt: serverTimestamp()
+      });
+
+      msgEl.textContent = 'Account बन गया! अब Login करें।';
+      msgEl.className = 'msg success';
+      setTimeout(() => window.switchTab('login'), 1200);
+    } catch (err) {
+      msgEl.textContent = friendlyError(err.code);
+      msgEl.className = 'msg error';
+    }
+  };
+
+  window.loginUser = async function() {
+    const email = document.getElementById('loginEmail').value.trim();
+    const password = document.getElementById('loginPassword').value;
+    const msgEl = document.getElementById('loginMsg');
+
+    msgEl.textContent = '';
+    msgEl.className = 'msg';
+
+    if (!email || !password) {
+      msgEl.textContent = 'Email और Password डालें';
+      msgEl.className = 'msg error';
+      return;
+    }
+
+    try {
+      await signInWithEmailAndPassword(auth, email, password);
+      msgEl.textContent = 'Login सफल!';
+      msgEl.className = 'msg success';
+    } catch (err) {
+      msgEl.textContent = friendlyError(err.code);
+      msgEl.className = 'msg error';
+    }
+  };
+
+  window.forgotPassword = async function() {
+    const email = document.getElementById('loginEmail').value.trim();
+    const msgEl = document.getElementById('loginMsg');
+    if (!email) {
+      msgEl.textContent = 'पहले ऊपर Email डालें, फिर Forgot Password दबाएं';
+      msgEl.className = 'msg error';
+      return;
+    }
+    try {
+      await sendPasswordResetEmail(auth, email);
+      msgEl.textContent = 'Reset लिंक आपके Email पर भेज दिया गया है';
+      msgEl.className = 'msg success';
+    } catch (err) {
+      msgEl.textContent = friendlyError(err.code);
+      msgEl.className = 'msg error';
+    }
+  };
+
+  window.logoutUser = async function() {
+    await signOut(auth);
+  };
+
+  function friendlyError(code) {
+    const map = {
+      'auth/email-already-in-use': 'यह Email पहले से रजिस्टर्ड है',
+      'auth/invalid-email': 'Email सही फॉर्मेट में नहीं है',
+      'auth/weak-password': 'Password बहुत कमजोर है',
+      'auth/user-not-found': 'यह Email रजिस्टर्ड नहीं है',
+      'auth/wrong-password': 'Password गलत है',
+      'auth/invalid-credential': 'Email या Password गलत है',
+      'auth/too-many-requests': 'बहुत बार गलत कोशिश हुई, थोड़ी देर बाद कोशिश करें'
+    };
+    return map[code] || 'कुछ गलत हो गया, दोबारा कोशिश करें';
+  }
+
+  // Auth state watcher — auto switch between login screen and dashboard
+  onAuthStateChanged(auth, (user) => {
+    const authSection = document.getElementById('authSection');
+    const dashboardSection = document.getElementById('dashboardSection');
+    if (user) {
+      authSection.style.display = 'none';
+      dashboardSection.style.display = 'block';
+      document.getElementById('welcomeText').textContent = user.email + ' से Login किया गया है';
+    } else {
+      authSection.style.display = 'block';
+      dashboardSection.style.display = 'none';
+    }
+  });
+</script>
+
+</body>
+</html>
